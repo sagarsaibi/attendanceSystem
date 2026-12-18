@@ -1,0 +1,5 @@
+# Install alongside the base requirements to run Rollcall on PostgreSQL:
+#   pip install -r requirements-postgres.txt
+# Then set DATABASE_URL=postgresql://user:password@host:5432/rollcall (see .env.example).
+-r requirements.txt
+psycopg[binary]>=3.2,<4.0

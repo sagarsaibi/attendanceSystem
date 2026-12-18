@@ -1,0 +1,27 @@
+[
+ {
+  "shape": "app screen",
+  "genre": "modern-minimal",
+  "theme": "Coral",
+  "axes": "light / warm grotesk sans / coral",
+  "hero": "split-sheet sign in; roll ledger dashboard",
+  "nav": "sticky top bar with three destinations",
+  "footer": "single quiet line with data-handling note",
+  "imagery": "none: cotton stock, ink board and letterpress cards only",
+  "photos": [],
+  "entry": "admin/src/styles/app.css",
+  "fingerprint": "top-nav ledger dashboard + split-sheet login",
+  "sections": [
+   "login split sheet",
+   "day-so-far roll ledger",
+   "7-day bar chart",
+   "recent scans",
+   "on-campus list"
+  ],
+  "signature": "the day-so-far roll ledger",
+  "waived": [],
+  "prompt": "Rollcall admin desk for face-recognition student attendance",
+  "date": "2026-12-18",
+  "mode": "build"
+ }
+]

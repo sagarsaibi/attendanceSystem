@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "bash scripts/vercel-build.sh",
+  "functions": {
+    "index.py": {
+      "maxDuration": 60,
+      "excludeFiles": "{.git/**,.hallmark/**,.vercel/**,admin/node_modules/**,admin/src/**,admin/index.html,admin/package.json,admin/package-lock.json,admin/tsconfig.json,admin/vite.config.ts,mobile/**,server/.venv/**,server/.env,server/.env.*,server/.pytest_cache/**,server/tests/**,server/data/**,**/__pycache__/**,**/*.pyc,README.md}"
+    }
+  }
+}

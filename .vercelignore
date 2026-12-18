@@ -1,0 +1,18 @@
+# Keep local-only, secret and heavy files out of Vercel uploads. The FastAPI
+# function still bundles server/app, server/models, admin/dist and the root
+# entrypoint; see functions[].excludeFiles in vercel.json for the build-time trim.
+.git
+.hallmark
+.vercel
+.DS_Store
+server/.venv
+server/.env
+server/.env.local
+server/data
+server/.pytest_cache
+**/__pycache__
+*.pyc
+admin/node_modules
+admin/.env.local
+admin/.env*.local
+mobile

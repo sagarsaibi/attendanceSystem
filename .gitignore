@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Local server config, database and downloaded models
+server/.env
+server/data/
+server/models/*.onnx
+server/models/*.part
+
+# Node
+node_modules/
+admin/dist/
+mobile/.expo/
+mobile/dist/
+mobile/web-build/
+mobile/expo-env.d.ts
+*.tsbuildinfo
+
+# Local environment overrides and Vercel CLI project link
+.env
+.env.local
+.env.*.local
+.vercel
+
+# Editors and OS
+.DS_Store
+*.log
