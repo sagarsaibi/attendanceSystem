@@ -4,7 +4,7 @@
   "functions": {
     "index.py": {
       "maxDuration": 60,
-      "excludeFiles": "{.git/**,.hallmark/**,.vercel/**,mobile/**,admin/node_modules/**,admin/src/**,server/.venv/**,server/tests/**,server/data/**,server/.env*,**/__pycache__/**,**/*.pyc,README.md}"
+      "excludeFiles": "{.git/**,.hallmark/**,.vercel/**,mobile/**,admin/node_modules/**,admin/src/**,admin/scanner/**,server/.venv/**,server/tests/**,server/data/**,server/.env*,**/__pycache__/**,**/*.pyc,README.md}"
     }
   }
 }

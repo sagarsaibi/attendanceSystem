@@ -33,6 +33,7 @@ def base_settings(tmp_path: Path, **overrides) -> Settings:
         database_url=TEST_DATABASE_URL,
         models_dir=SERVER_ROOT / "models",
         admin_dist=tmp_path / "missing-admin-dist",
+        user_dist=tmp_path / "missing-user-dist",
         jwt_secret="test-secret-that-is-definitely-long-enough-for-hs256",
         admin_username="admin",
         admin_password="test-password-123",

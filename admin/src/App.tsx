@@ -9,7 +9,6 @@ import { AttendancePage } from "./pages/AttendancePage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { LoginPage } from "./pages/LoginPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
-import { ScannerPage } from "./pages/ScannerPage";
 import { StudentEditorPage } from "./pages/StudentEditorPage";
 import { StudentsPage } from "./pages/StudentsPage";
 
@@ -20,7 +19,6 @@ export default function App() {
         <ToastProvider>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
-            <Route path="/user" element={<ScannerPage />} />
             <Route
               element={
                 <RequireAuth>

@@ -118,12 +118,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def admin_root() -> RedirectResponse:
         return RedirectResponse(url="/admin/")
 
-    @app.get("/user", include_in_schema=False)
-    @app.get("/user/", include_in_schema=False)
-    def user_scanner() -> RedirectResponse:
-        # Public browser scanner: the mobile-style scan screen lives in the admin
-        # app at /admin/user, so /user is a memorable shortcut to it.
-        return RedirectResponse(url="/admin/user")
+    @app.get("/admin/user", include_in_schema=False)
+    @app.get("/admin/user/", include_in_schema=False)
+    def legacy_scanner_url() -> RedirectResponse:
+        # The scanner used to live inside the admin app. Old links still work, but
+        # they are sent to the standalone public scanner outside the admin section.
+        return RedirectResponse(url="/user")
 
     admin_dist = active_settings.admin_dist.resolve()
     assets_dir = admin_dist / "assets"
@@ -150,6 +150,45 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "The admin app has not been built yet. Run `npm run build` in the admin folder.",
             )
         return FileResponse(index, headers={"Cache-Control": "no-cache"})
+
+    # Public browser scanner: a standalone app at /user with its own HTML, JS
+    # bundle and asset folder (admin/dist-user). It contains no admin routes,
+    # admin session handling or links into /admin, so it is safe to launch on a
+    # public device.
+    user_dist = active_settings.user_dist.resolve()
+
+    def scanner_index() -> FileResponse:
+        index = user_dist / "index.html"
+        if not index.is_file():
+            raise api_error(
+                404,
+                "scanner_not_built",
+                "The browser scanner has not been built yet. Run `npm run build` in the admin folder.",
+            )
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})
+
+    @app.get("/user", include_in_schema=False)
+    @app.get("/user/", include_in_schema=False)
+    def user_scanner() -> FileResponse:
+        return scanner_index()
+
+    user_assets = user_dist / "assets"
+    if user_assets.is_dir():
+        app.mount("/user/assets", StaticFiles(directory=user_assets), name="user-assets")
+
+    @app.get("/user/{asset_path:path}", include_in_schema=False)
+    def user_scanner_assets(asset_path: str) -> FileResponse:
+        # Serve real files from the scanner build (favicon, public assets); any
+        # other path falls back to the scanner's own index.html, never the admin app.
+        if asset_path:
+            candidate = (user_dist / asset_path).resolve()
+            try:
+                candidate.relative_to(user_dist)
+            except ValueError:
+                candidate = Path("/nonexistent")
+            if candidate.is_file():
+                return FileResponse(candidate)
+        return scanner_index()
 
     return app
 

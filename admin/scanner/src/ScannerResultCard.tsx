@@ -19,7 +19,7 @@ import {
   X,
 } from "lucide-react";
 
-import type { ScanResultView } from "../lib/scan";
+import type { ScanResultView } from "./scan";
 
 const ICONS: Record<string, LucideIcon> = {
   check_in: LogIn,

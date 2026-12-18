@@ -52,6 +52,8 @@ class Settings:
     database_url: str | None = None
     models_dir: Path = SERVER_ROOT / "models"
     admin_dist: Path = REPO_ROOT / "admin" / "dist"
+    # Built standalone public scanner served at /user (separate from the admin app).
+    user_dist: Path = REPO_ROOT / "admin" / "dist-user"
     jwt_secret: str = "dev-secret-change-this-in-production"
     jwt_expire_minutes: int = 720
     admin_username: str = "admin"
@@ -76,6 +78,7 @@ class Settings:
             database_url=database_url.strip() if database_url and database_url.strip() else None,
             models_dir=_path("MODELS_DIR", SERVER_ROOT / "models"),
             admin_dist=_path("ADMIN_DIST", REPO_ROOT / "admin" / "dist"),
+            user_dist=_path("USER_DIST", REPO_ROOT / "admin" / "dist-user"),
             jwt_secret=_env("JWT_SECRET", "dev-secret-change-this-in-production"),
             jwt_expire_minutes=_int("JWT_EXPIRE_MINUTES", 720),
             admin_username=_env("ADMIN_USERNAME", "admin"),

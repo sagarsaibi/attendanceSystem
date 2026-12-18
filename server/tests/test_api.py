@@ -34,11 +34,42 @@ def test_health_and_admin_bootstrap(client: TestClient):
     assert me.json()["display_name"] == "Test Administrator"
 
 
-def test_public_scanner_shortcut_redirects(client: TestClient):
+def test_standalone_scanner_is_served_outside_admin(make_client, tmp_path):
+    user_dist = tmp_path / "scanner-dist"
+    (user_dist / "assets").mkdir(parents=True)
+    (user_dist / "index.html").write_text(
+        "<!doctype html><title>Rollcall Scanner</title>", encoding="utf-8"
+    )
+    (user_dist / "assets" / "scanner-abc.js").write_text("window.__scanner = true;", encoding="utf-8")
+    (user_dist / "favicon.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'></svg>", encoding="utf-8")
+
+    client = make_client(user_dist=user_dist)
     for path in ("/user", "/user/"):
-        response = client.get(path, follow_redirects=False)
+        page = client.get(path)
+        assert page.status_code == 200
+        assert "Rollcall Scanner" in page.text
+        assert "Rollcall Admin" not in page.text
+
+    asset = client.get("/user/assets/scanner-abc.js")
+    assert asset.status_code == 200 and "__scanner" in asset.text
+    assert client.get("/user/favicon.svg").status_code == 200
+
+    # Unknown scanner paths fall back to the scanner's own page, never the admin SPA.
+    fallback = client.get("/user/anything")
+    assert fallback.status_code == 200
+    assert "Rollcall Scanner" in fallback.text
+
+    # Old admin-scoped URL redirects to the standalone scanner.
+    for legacy in ("/admin/user", "/admin/user/"):
+        response = client.get(legacy, follow_redirects=False)
         assert response.status_code in (302, 307)
-        assert response.headers["location"] == "/admin/user"
+        assert response.headers["location"] == "/user"
+
+
+def test_scanner_reports_when_not_built(client: TestClient):
+    response = client.get("/user")
+    assert response.status_code == 404
+    assert response.json()["detail"]["code"] == "scanner_not_built"
 
 
 def test_change_password(client: TestClient):

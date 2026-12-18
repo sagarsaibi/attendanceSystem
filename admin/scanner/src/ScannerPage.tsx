@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
 import {
   AlertCircle,
   Camera,
   CameraOff,
   CheckCircle2,
-  LayoutGrid,
   Loader2,
   RefreshCw,
   ScanFace,
@@ -15,9 +13,9 @@ import {
   XCircle,
 } from "lucide-react";
 
-import { BrandMark } from "../components/Brand";
-import { ScannerResultCard } from "../components/ScannerResultCard";
-import { ScannerSettingsDialog } from "../components/ScannerSettingsDialog";
+import { BrandMark } from "./BrandMark";
+import { ScannerResultCard } from "./ScannerResultCard";
+import { ScannerSettingsDialog } from "./ScannerSettingsDialog";
 import {
   SCANNER_HISTORY_LIMIT,
   checkHealth,
@@ -30,7 +28,7 @@ import {
   type ScanResultView,
   type ScanTone,
   type ScannerHistoryEntry,
-} from "../lib/scan";
+} from "./scan";
 
 type Facing = "front" | "back";
 type CameraState = "idle" | "starting" | "live" | "denied" | "missing" | "busy" | "insecure" | "error";
@@ -135,12 +133,6 @@ function historyIcon(tone: ScanTone) {
   return <XCircle size={17} strokeWidth={2} aria-hidden="true" />;
 }
 
-/**
- * Public browser scanner at /admin/user (also reachable at /user). It mirrors the
- * Rollcall mobile scanner inside the admin app: same viewfinder, result cards,
- * recent list and optional kiosk-key pairing, using the browser camera instead
- * of the phone's.
- */
 export function ScannerPage() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -156,14 +148,6 @@ export function ScannerPage() {
   const [kioskKey, setKioskKey] = useState<string>(() => loadKioskKey());
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [health, setHealth] = useState<HealthState>({ state: "checking" });
-
-  useEffect(() => {
-    const previous = document.title;
-    document.title = "Rollcall Scanner";
-    return () => {
-      document.title = previous;
-    };
-  }, []);
 
   // Report server state in the header and refresh it while the page is visible.
   useEffect(() => {
@@ -347,10 +331,6 @@ export function ScannerPage() {
             </div>
           </div>
           <div className="scanner-topbar__actions">
-            <Link to="/" className="btn btn--quiet btn--compact scanner-desk-link" aria-label="Open the admin desk">
-              <LayoutGrid size={16} strokeWidth={1.8} aria-hidden="true" />
-              <span>Admin desk</span>
-            </Link>
             <button
               type="button"
               className={`scanner-status scanner-status--${statusPill.tone}`}
@@ -524,9 +504,7 @@ export function ScannerPage() {
 
       <footer className="app-footer scanner-footer">
         <p>Rollcall attendance scanner</p>
-        <p className="scanner-footer__link">
-          <Link to="/">Open the admin desk</Link>
-        </p>
+        <p>Face data stays on your server. Photos are never stored.</p>
       </footer>
 
       <ScannerSettingsDialog

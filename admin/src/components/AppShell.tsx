@@ -1,4 +1,4 @@
-import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { LogOut } from "lucide-react";
 
 import { useAuth } from "../context/AuthContext";
@@ -38,9 +38,16 @@ export function AppShell() {
             <NavLink to="/attendance" className={navClass}>
               Attendance
             </NavLink>
-            <Link to="/user" className="nav-link" title="Open the browser scanner">
+            {/* The public scanner is a separate app at /user; open it in its own tab with no way back in. */}
+            <a
+              href="/user"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="nav-link"
+              title="Open the public scanner in a new tab"
+            >
               Scanner
-            </Link>
+            </a>
           </nav>
 
           <div className="topbar__account">

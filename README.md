@@ -10,11 +10,11 @@ The repository has three parts:
 | Folder    | What it is                                                                                   |
 | --------- | -------------------------------------------------------------------------------------------- |
 | `server/` | FastAPI + SQLite API, face detection/recognition (OpenCV YuNet + SFace), serves the admin app |
-| `admin/`  | React + Vite admin desk and in-browser scanner, built to `admin/dist` and served at `/admin/`  |
+| `admin/`  | React + Vite apps: the admin desk (`admin/dist` → `/admin/`) and the standalone public browser scanner (`admin/scanner` → `admin/dist-user` → `/user`) |
 | `mobile/` | Standalone Expo React Native scanner app (Rollcall), buildable as an Android APK               |
 
-There are two scanners sharing one scan API: the **browser scanner** at `/user` (part of the admin app,
-nothing to install) and the **mobile app** (`mobile/`), which can be built and installed as an APK.
+There are two scanners sharing one scan API: the **browser scanner** at `/user` (a standalone public
+app, nothing to install) and the **mobile app** (`mobile/`), which can be built and installed as an APK.
 
 ## How a scan works
 
@@ -57,7 +57,7 @@ On first boot the server creates `server/data/attendance.db` and one admin accou
 admin **Account** page after signing in, or change the env vars before the very first boot.
 
 - Admin desk: <http://localhost:8000/admin/>
-- Browser scanner: <http://localhost:8000/user> (redirects to `/admin/user`; no sign-in required)
+- Browser scanner: <http://localhost:8000/user> (standalone public page; no sign-in required)
 - API docs (Swagger): <http://localhost:8000/docs>
 - Health check: <http://localhost:8000/api/health> → `{"status":"ok","models_ready":true,"timezone":"Asia/Kolkata","database":"sqlite"}`
 
@@ -69,6 +69,7 @@ admin **Account** page after signing in, or change the env vars before the very 
 | `DATABASE_URL`            | empty (use SQLite)                   | PostgreSQL URL (`postgresql://user:password@host:5432/dbname`); requires `requirements-postgres.txt` |
 | `MODELS_DIR`              | `models`                             | Folder holding the two ONNX models                                    |
 | `ADMIN_DIST`              | `../admin/dist`                      | Built admin app served at `/admin`                                    |
+| `USER_DIST`               | `../admin/dist-user`                 | Built standalone public scanner served at `/user`                     |
 | `ADMIN_USERNAME`          | `admin`                              | First admin only (created when the database has no admins)           |
 | `ADMIN_PASSWORD`          | `admin123`                           | First admin password                                                  |
 | `ADMIN_NAME`              | `Administrator`                      | Display name shown in the admin desk                                  |
@@ -144,36 +145,42 @@ the startup log.
 ```bash
 cd admin
 npm install
-npm run build          # outputs admin/dist, which FastAPI serves at /admin/
+npm run build          # builds admin/dist (admin desk, served at /admin/) and admin/dist-user (scanner, served at /user)
 ```
 
-Restart the API server if it was already running before the first build (the `/admin/assets` mount is
-registered at startup). For front-end development with hot reload:
+Restart the API server if it was already running before the first build (the `/admin/assets` and
+`/user/assets` mounts are registered at startup). For front-end development with hot reload:
 
 ```bash
 # admin/.env.local  ->  VITE_API_TARGET=http://127.0.0.1:8000
-npm run dev            # http://localhost:5173/admin/ (proxies /api to VITE_API_TARGET)
+npm run dev            # admin desk: http://localhost:5173/admin/
+npm run dev:scanner    # public scanner: http://localhost:5174/user/ (proxies /api to VITE_API_TARGET)
 ```
 
 Pages: **Dashboard** (today's totals, 7-day chart, recent scans, on-campus list; refreshes every 15s),
 **Students** (search, status filter, pagination, register/edit/remove, replace face), **Attendance**
-(date range, status, student search, URL-synced filters, CSV export), **Scanner** (the browser scanner
-described below) and **Account** (change password).
+(date range, status, student search, URL-synced filters, CSV export) and **Account** (change password).
+The top bar also has a **Scanner** link that opens the standalone public scanner at `/user` in a new tab.
 
 ### 3. Browser scanner at `/user`
 
-The mobile-style scanner screen also lives inside the admin app, so any device with a browser and a
-camera (phone, tablet, laptop or kiosk) can mark attendance without installing anything:
+The mobile-style scanner is a **standalone public app outside the admin section**, so it can be
+bookmarked or launched full-screen on a shared kiosk, tablet or phone without exposing the admin desk:
 
-- Open <http://localhost:8000/user>. It redirects to `/admin/user`, requires no sign-in, and is also
-  reachable from the **Scanner** link in the admin top bar.
+- Open <http://localhost:8000/user>. It serves the scanner directly (no redirect, no sign-in) with its
+  own HTML, JS bundle and stylesheet under `/user/assets/*`, built from `admin/scanner/` into
+  `admin/dist-user/`. It does not load admin routes, the admin API client, the admin auth context or
+  the admin session token, and its page has no links into `/admin`. Old `/admin/user` links redirect
+  to `/user`.
 - Tap **Start camera** and allow camera access, line the student's face up with the oval and tap
   **Scan face**. Check-in, check-out, duplicate, unrecognised and error outcomes appear as the same
-  cards as the mobile app (with a recent-scans list kept in this browser) and a link back to the admin
-  desk.
+  cards as the mobile app, with a recent-scans list kept in this browser.
 - The page posts to the server that served it, so there is no server address to enter. If the server
   sets `KIOSK_KEY`, open **Scanner settings** from the status pill or gear icon and save the kiosk key
   in this browser. A pairing error card offers the same shortcut.
+- For a public device, open `/user` in a fresh browser profile or kiosk mode. If an admin signs in to
+  `/admin/` in that same browser profile, the admin token stays in that profile's storage (the scanner
+  page neither reads nor uses it); use a separate profile for the kiosk if the device is shared.
 - Camera states are handled explicitly: idle start panel, starting, live viewfinder with camera flip,
   blocked permission, missing/busy camera, insecure origin, and unexpected camera errors.
 - Browsers only expose cameras on secure origins. Use `https://` in production or `localhost` for local
@@ -262,7 +269,7 @@ Notes:
 
 The repository root is a ready Vercel project. Vercel's FastAPI preset loads the ASGI app from
 `index.py` (which re-exports `server/app/main.py`), and that single Vercel Function handles every path:
-the API, `/admin/` admin desk, `/user` browser scanner shortcut and `/admin/user`. Root `pyproject.toml`
+the API, `/admin/` admin desk and the standalone `/user` browser scanner. Root `pyproject.toml`
 is the Vercel manifest: it declares the runtime dependencies, points `[tool.vercel] entrypoint` at
 `index:app`, and wires `[tool.vercel.scripts] build` to `scripts/vercel-build.sh` (also set as
 `buildCommand` in `vercel.json`). `uv.lock` pins the resolved Python packages (regenerate it with
@@ -308,17 +315,19 @@ is the Vercel manifest: it declares the runtime dependencies, points `[tool.verc
 
 **What the build does and what gets bundled**
 
-- `scripts/vercel-build.sh` runs `npm ci` + `npm run build` in `admin/` (into `admin/dist`) and makes
-  sure the two ONNX models exist in `server/models`: they are git-ignored in this repository, so on a
-  Git-based build the script downloads them with `curl`; when already present they are reused.
+- `scripts/vercel-build.sh` runs `npm ci` + `npm run build` in `admin/` (producing `admin/dist` for the
+  admin desk and `admin/dist-user` for the standalone `/user` scanner) and makes sure the two ONNX
+  models exist in `server/models`: they are git-ignored in this repository, so on a Git-based build the
+  script downloads them with `curl`; when already present they are reused.
 - `pyproject.toml` and root `requirements.txt` list only the function's runtime packages (including
   `psycopg[binary]` for PostgreSQL and no uvicorn or dev tools). All of them have Linux x86_64 wheels
   for Python 3.12, which `.python-version` pins. `server/pyproject.toml` is only for the self-hosted
   server (project metadata and pytest settings); it is not used by the root Vercel build.
 - `vercel.json` configures the `index.py` function with `maxDuration: 60` and `excludeFiles` (a single
   glob string, which Vercel limits to 256 characters) that strips `mobile/`, `admin/src/`,
-  `admin/node_modules/`, `server/.venv/`, `server/tests/`, `server/data/` and caches from the bundle
-  while keeping `server/app`, `server/models` and `admin/dist`. The Python build log reports roughly
+  `admin/scanner/`, `admin/node_modules/`, `server/.venv/`, `server/tests/`, `server/data/` and caches
+  from the bundle while keeping `server/app`, `server/models`, `admin/dist` and `admin/dist-user`. The
+  Python build log reports roughly
   345 MB before optimisation (OpenCV headless, NumPy, Pillow, models), within the 500 MB standard
   Python function limit. A local `vercel build` writes `_uv/` (the uv binary) into the working tree;
   it is git-ignored and regenerated on each build.
@@ -387,7 +396,9 @@ Without `TEST_DATABASE_URL` the suite runs on SQLite and the PostgreSQL-only mig
 - **Kiosk key is a shared secret, not user auth.** It keeps unpaired phones and browsers from posting
   scans when `KIOSK_KEY` is set; anyone with the key can submit photos. The browser scanner at `/user`
   is public like the mobile scanner and accepts the same key. Sessions do not identify individual
-  scanners.
+  scanners. The scanner is a separate app with no admin links or token handling, but a shared device
+  browser that was used to sign in to `/admin/` still holds an admin token in that browser profile;
+  use a dedicated kiosk profile or clear site data before handing a device to the public.
 - **Single admin, single node.** One admin account and one database suit a department or single campus
   server. Back up `server/data/attendance.db` (or `pg_dump` the PostgreSQL database); there are no
   multi-admin roles or sync layer. Each request opens its own database connection, so for a
@@ -411,7 +422,7 @@ requirements.txt  the same runtime packages for requirements-based tooling (incl
 .python-version   pins Python 3.12 for Vercel
 .vercelignore     keeps local-only files out of Vercel uploads
 scripts/
-  vercel-build.sh builds admin/dist and ensures the ONNX models exist for Vercel
+  vercel-build.sh builds admin/dist + admin/dist-user and ensures the ONNX models exist for Vercel
 server/
   app/            FastAPI app: config, database, face engine, attendance logic, routes
     database.py   SQLite/PostgreSQL facade: schema DDL, placeholder + row adapters, transactions
@@ -422,11 +433,16 @@ server/
   requirements-postgres.txt   optional psycopg[binary] driver for the PostgreSQL backend
   data/           SQLite database (created at runtime, git-ignored)
 admin/
-  src/pages/      Login, Dashboard, Students, StudentEditor, Attendance, Scanner (/admin/user), Account, NotFound
-  src/components/ AppShell, FaceCapture, ConfirmDialog, Feedback, Brand, RequireAuth,
-                  ScannerResultCard, ScannerSettingsDialog
-  src/lib/        typed API client, shared contracts, browser scanner client (scan.ts)
-  src/styles/     design tokens, base styles, entry stylesheet
+  vite.config.ts      admin SPA build: base /admin/, output admin/dist
+  vite.user.config.ts standalone scanner build: base /user/, root scanner/, output admin/dist-user
+  scanner/            public scanner app (separate entry, bundle and CSS, no admin imports)
+    index.html        /user document (title: Rollcall Scanner)
+    src/              main.tsx, ScannerPage, ScannerResultCard, ScannerSettingsDialog, BrandMark,
+                      scan.ts (public scan + health client), scanner.css
+  src/pages/      Login, Dashboard, Students, StudentEditor, Attendance, Account, NotFound
+  src/components/ AppShell, FaceCapture, ConfirmDialog, Feedback, Brand, RequireAuth
+  src/lib/        typed API client and shared contracts
+  src/styles/     design tokens, base styles, admin entry stylesheet
 mobile/
   App.tsx         scanner screen (permissions, camera, scan flow, history, settings sheet)
   app.json        Expo config: camera-only permissions, Android package, cleartext LAN traffic

@@ -16,6 +16,7 @@ _uv/
 # Node
 node_modules/
 admin/dist/
+admin/dist-user/
 mobile/.expo/
 mobile/dist/
 mobile/web-build/
