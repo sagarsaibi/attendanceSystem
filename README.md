@@ -262,8 +262,12 @@ Notes:
 
 The repository root is a ready Vercel project. Vercel's FastAPI preset loads the ASGI app from
 `index.py` (which re-exports `server/app/main.py`), and that single Vercel Function handles every path:
-the API, `/admin/` admin desk, `/user` browser scanner shortcut and `/admin/user`. The admin build and
-model files are prepared by `scripts/vercel-build.sh`, wired as `buildCommand` in `vercel.json`.
+the API, `/admin/` admin desk, `/user` browser scanner shortcut and `/admin/user`. Root `pyproject.toml`
+is the Vercel manifest: it declares the runtime dependencies, points `[tool.vercel] entrypoint` at
+`index:app`, and wires `[tool.vercel.scripts] build` to `scripts/vercel-build.sh` (also set as
+`buildCommand` in `vercel.json`). `uv.lock` pins the resolved Python packages (regenerate it with
+`uv lock` or delete it to let Vercel resolve again after editing dependencies), and root
+`requirements.txt` mirrors the same runtime pins for tools that read requirements files.
 
 **Requirements**
 
@@ -292,9 +296,13 @@ model files are prepared by `scripts/vercel-build.sh`, wired as `buildCommand` i
    | `APP_TIMEZONE`, `DUPLICATE_WINDOW_SECONDS`, `MATCH_THRESHOLD`, `MATCH_MARGIN`, `KIOSK_KEY` | optional | same meaning as self-hosted |
    | `MAX_UPLOAD_MB` | optional | keep at or below `4`; Vercel rejects request bodies over 4.5 MB, and Vercel deployments default to 4 |
 
-4. Import the repository on Vercel (or run the CLI deploy). Leave the detected FastAPI preset and the
-   build command from `vercel.json` untouched; tables, indexes and the first admin are created on first
-   boot.
+4. Import the repository on Vercel (or run the CLI deploy). The project's **Framework Preset** must be
+   **FastAPI** (Project → Settings → Build & Deployment → Framework Preset, or
+   `npx vercel project update <project> --framework fastapi`). If the project was first created while a
+   `services` block was in `vercel.json`, Vercel saved its preset as **Services**, which rejects a
+   single-function config with "Project framework is set to services, but no services are declared" —
+   switch it back to FastAPI. Keep Root Directory at the repository root and leave the build command
+   from `vercel.json` untouched. Tables, indexes and the first admin are created on first boot.
 5. Open `https://<project>.vercel.app/admin/` for the admin desk and `/user` for the browser scanner.
    `GET /api/health` should return `"database": "postgres"` and `"models_ready": true`.
 
@@ -303,14 +311,17 @@ model files are prepared by `scripts/vercel-build.sh`, wired as `buildCommand` i
 - `scripts/vercel-build.sh` runs `npm ci` + `npm run build` in `admin/` (into `admin/dist`) and makes
   sure the two ONNX models exist in `server/models`: they are git-ignored in this repository, so on a
   Git-based build the script downloads them with `curl`; when already present they are reused.
-- Root `requirements.txt` lists only the function's runtime packages (including `psycopg[binary]` for
-  PostgreSQL and no uvicorn or dev tools). All of them have Linux x86_64 wheels for Python 3.12, which
-  `.python-version` pins.
-- `vercel.json` configures the `index.py` function with `maxDuration: 60` and `excludeFiles` that strip
-  `mobile/`, `admin/src/`, `admin/node_modules/`, `server/.venv/`, `server/tests/`, `server/data/` and
-  caches from the bundle while keeping `server/app`, `server/models` and `admin/dist`. The expected
-  uncompressed bundle is roughly 340 MB (OpenCV headless about 200 MB, NumPy about 50 MB, models about
-  39 MB), within the 500 MB standard Python function limit.
+- `pyproject.toml` and root `requirements.txt` list only the function's runtime packages (including
+  `psycopg[binary]` for PostgreSQL and no uvicorn or dev tools). All of them have Linux x86_64 wheels
+  for Python 3.12, which `.python-version` pins. `server/pyproject.toml` is only for the self-hosted
+  server (project metadata and pytest settings); it is not used by the root Vercel build.
+- `vercel.json` configures the `index.py` function with `maxDuration: 60` and `excludeFiles` (a single
+  glob string, which Vercel limits to 256 characters) that strips `mobile/`, `admin/src/`,
+  `admin/node_modules/`, `server/.venv/`, `server/tests/`, `server/data/` and caches from the bundle
+  while keeping `server/app`, `server/models` and `admin/dist`. The Python build log reports roughly
+  345 MB before optimisation (OpenCV headless, NumPy, Pillow, models), within the 500 MB standard
+  Python function limit. A local `vercel build` writes `_uv/` (the uv binary) into the working tree;
+  it is git-ignored and regenerated on each build.
 - Cold starts: the first request in a fresh instance takes a few extra seconds while OpenCV and the ONNX
   models load into memory. Pick a Function Region close to your database. Photos are handled in memory
   only, which suits the read-only filesystem; `mobile/` is not deployed to Vercel and its Android APK is
@@ -393,8 +404,10 @@ Without `TEST_DATABASE_URL` the suite runs on SQLite and the PostgreSQL-only mig
 
 ```
 index.py          Vercel FastAPI entrypoint: re-exports the app from server/app/main.py
+pyproject.toml    Vercel manifest: runtime deps, [tool.vercel] entrypoint = "index:app", build script
+uv.lock           pinned Python package versions resolved from pyproject.toml
 vercel.json       Vercel build command + function settings (maxDuration, excludeFiles)
-requirements.txt  runtime packages Vercel installs for the function (includes psycopg)
+requirements.txt  the same runtime packages for requirements-based tooling (includes psycopg)
 .python-version   pins Python 3.12 for Vercel
 .vercelignore     keeps local-only files out of Vercel uploads
 scripts/

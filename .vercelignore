@@ -10,6 +10,7 @@ server/.env
 server/.env.local
 server/data
 server/.pytest_cache
+_uv
 **/__pycache__
 *.pyc
 admin/node_modules

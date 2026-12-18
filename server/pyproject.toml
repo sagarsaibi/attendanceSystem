@@ -1,26 +1,20 @@
 [project]
-name = "my-api"
-version = "0.1.0"
-requires-python = "~=3.12.7"
+name = "rollcall-server"
+version = "1.0.0"
+description = "Rollcall FastAPI server: face-recognition attendance API, local admin serving and SQLite/PostgreSQL storage."
+requires-python = ">=3.12"
 dependencies = [
-    "fastapi>=0.168.0",
-    "uvicorn[standard]>=0.58.0",
-    "PyJWT>=2.15.1",
+    "fastapi>=0.168,<1.0",
+    "uvicorn[standard]>=0.58,<1.0",
     "python-multipart>=0.0.37",
-    "PyJWT>=2.15",
-    "bcrypt>=5.1",
-    "numpy>=2.5",
-    "pillow>=13.0",
-    "opencv-contrib-python-headless>=5.1"
+    "PyJWT>=2.15,<3.0",
+    "bcrypt>=5.1,<6.0",
+    "numpy>=2.5,<3.0",
+    "pillow>=13.0,<14.0",
+    "opencv-contrib-python-headless>=5.1,<6.0",
+    "psycopg[binary]>=3.2,<4.0",
 ]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
-
-[tool.vercel]
-entrypoint = "app.main:app"
-
-[tool.vercel.scripts]
-# Runs once per Preview/Production build, after dependencies are installed.
-build = "python -m scripts.vercel-build"

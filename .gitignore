@@ -10,6 +10,9 @@ server/data/
 server/models/*.onnx
 server/models/*.part
 
+# Vercel local build artefact (uv binary downloaded by `vercel build`)
+_uv/
+
 # Node
 node_modules/
 admin/dist/
