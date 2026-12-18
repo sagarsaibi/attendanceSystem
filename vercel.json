@@ -1,10 +1,37 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "bash scripts/vercel-build.sh",
-  "functions": {
-    "index.py": {
-      "maxDuration": 60,
-      "excludeFiles": "{.git/**,.hallmark/**,.vercel/**,admin/node_modules/**,admin/src/**,admin/index.html,admin/package.json,admin/package-lock.json,admin/tsconfig.json,admin/vite.config.ts,mobile/**,server/.venv/**,server/.env,server/.env.*,server/.pytest_cache/**,server/tests/**,server/data/**,**/__pycache__/**,**/*.pyc,README.md}"
+  "services": {
+    "app": {
+      "root": ".",
+      "framework": "fastapi"
+    },
+    "admin": {
+      "root": "admin",
+      "framework": "vite"
+    },
+    "server": {
+      "root": "server",
+      "framework": "fastapi"
     }
-  }
+  },
+  "rewrites": [
+    {
+      "source": "/admin/(.*)",
+      "destination": {
+        "service": "admin"
+      }
+    },
+    {
+      "source": "/api/(.*)",
+      "destination": {
+        "service": "server"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "app"
+      }
+    }
+  ]
 }
