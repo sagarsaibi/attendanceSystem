@@ -1,0 +1,27 @@
+[project]
+name = "my-api"
+version = "0.1.0"
+requires-python = "~=3.12.7"
+dependencies = [
+    "fastapi>=0.168.0",
+    "uvicorn[standard]>=0.58.0",
+    "PyJWT>=2.15.1",
+    "python-multipart>=0.0.37",
+    "PyJWT>=2.15",
+    "bcrypt>=5.1",
+    "numpy>=2.5",
+    "pillow>=13.0",
+    "opencv-contrib-python-headless>=5.1",
+    "psycopg[binary]>=3.2"
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.vercel]
+entrypoint = "app.main:app"
+
+[tool.vercel.scripts]
+# Runs once per Preview/Production build, after dependencies are installed.
+build = "python -m scripts.vercel-build"
