@@ -340,6 +340,278 @@ def test_reports_filter_search_export_and_auth(fast_client: TestClient):
     assert overview["weekly"][-1]["sessions"] == 2
 
 
+def test_attendance_reports_by_student_department_and_year(client: TestClient):
+    headers = login(client)
+    definitions = [
+        ("CS-001", "Alice Rao", "Computer Science", "3rd Year, Section A"),
+        ("CS-002", "Bob Khan", "Computer Science", "2nd Year, Section B"),
+        ("EC-001", "Chitra Iyer", "Electronics", "3rd Year, Section A"),
+        ("GEN-001", "Dev Patel", "", ""),
+        ("EC-002", "Esha Verma", "Electronics", "3rd Year, Section A"),
+    ]
+    pks: dict[str, int] = {}
+    for student_id, full_name, department, year in definitions:
+        response = register_student(
+            client,
+            headers,
+            student_id=student_id,
+            full_name=full_name,
+            department=department,
+            year=year,
+        )
+        assert response.status_code == 201, response.text
+        pks[student_id] = response.json()["id"]
+
+    # Esha is registered but inactive and has no visits in the range.
+    assert (
+        client.patch(
+            f"/api/students/{pks['EC-002']}", headers=headers, json={"status": "inactive"}
+        ).status_code
+        == 200
+    )
+
+    db = client.app.state.db
+    created_at = "2026-12-15T04:00:00+00:00"
+    sessions = [
+        # Alice: two completed visits (1h + 30m) and one open visit across three days.
+        (pks["CS-001"], "2026-12-15", "2026-12-15T04:00:00+00:00", "2026-12-15T05:00:00+00:00"),
+        (pks["CS-001"], "2026-12-16", "2026-12-16T04:00:00+00:00", "2026-12-16T04:30:00+00:00"),
+        (pks["CS-001"], "2026-12-17", "2026-12-17T04:00:00+00:00", None),
+        # Bob: one completed 2h visit.
+        (pks["CS-002"], "2026-12-15", "2026-12-15T04:00:00+00:00", "2026-12-15T06:00:00+00:00"),
+        # Chitra: one completed 1h visit.
+        (pks["EC-001"], "2026-12-15", "2026-12-15T04:10:00+00:00", "2026-12-15T05:10:00+00:00"),
+        # Alice's November visit is outside the report range and must be ignored.
+        (pks["CS-001"], "2026-11-01", "2026-11-01T04:00:00+00:00", "2026-11-01T05:00:00+00:00"),
+    ]
+    with db.connection() as conn:
+        conn.executemany(
+            "INSERT INTO attendance_sessions (student_id, attendance_date, check_in_at, check_out_at, "
+            "check_in_similarity, check_out_similarity, created_at) VALUES (?, ?, ?, ?, 0.9, 0.9, ?)",
+            [(*row, created_at) for row in sessions],
+        )
+
+    params = {"from": "2026-12-14", "to": "2026-12-20"}
+
+    # ---------- By student ----------
+    response = client.get("/api/reports/by-student", params=params, headers=headers)
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["range"] == {"from": "2026-12-14", "to": "2026-12-20"}
+    assert data["total"] == 5 and data["pages"] == 1
+    assert [row["student"]["student_id"] for row in data["items"]] == [
+        "CS-001",
+        "CS-002",
+        "EC-001",
+        "GEN-001",
+        "EC-002",
+    ]
+    alice = data["items"][0]
+    assert alice["student"]["full_name"] == "Alice Rao"
+    assert alice["status"] == "active"
+    assert alice["sessions"] == 3
+    assert alice["days_present"] == 3
+    assert alice["completed_sessions"] == 2 and alice["open_sessions"] == 1
+    assert alice["on_campus"] is True
+    assert alice["total_seconds"] == 5400 and alice["total_duration_label"] == "1h 30m"
+    assert alice["avg_seconds"] == 2700 and alice["avg_duration_label"] == "45m"
+    assert alice["last_seen_date"] == "2026-12-17"
+    assert alice["last_seen_time"] == "9:30 AM"
+    assert alice["last_seen_date_label"] == "Thu, 17 Dec"
+    bob = data["items"][1]
+    assert (bob["sessions"], bob["total_seconds"], bob["avg_duration_label"]) == (1, 7200, "2h")
+    chitra = data["items"][2]
+    assert (chitra["sessions"], chitra["total_seconds"], chitra["avg_duration_label"]) == (1, 3600, "1h")
+    dev = data["items"][3]
+    assert dev["sessions"] == 0 and dev["total_seconds"] == 0 and dev["avg_seconds"] is None
+    assert dev["last_seen_at"] is None and dev["on_campus"] is False
+    esha = data["items"][4]
+    assert esha["status"] == "inactive" and esha["sessions"] == 0
+    assert data["summary"] == {
+        "students": 5,
+        "present_students": 3,
+        "sessions": 5,
+        "completed_sessions": 4,
+        "open_sessions": 1,
+        "total_seconds": 16200,
+        "total_duration_label": "4h 30m",
+        "avg_seconds": 4050,
+        "avg_duration_label": "1h 8m",
+    }
+
+    searched = client.get(
+        "/api/reports/by-student", params={**params, "search": "ALICE"}, headers=headers
+    ).json()
+    assert [row["student"]["student_id"] for row in searched["items"]] == ["CS-001"]
+    assert searched["summary"]["students"] == 1 and searched["summary"]["sessions"] == 3
+
+    paged = client.get(
+        "/api/reports/by-student", params={**params, "page": 2, "limit": 2}, headers=headers
+    ).json()
+    assert paged["total"] == 5 and paged["pages"] == 3
+    assert [row["student"]["student_id"] for row in paged["items"]] == ["EC-001", "GEN-001"]
+    # Summary describes the whole filtered report, not just the visible page.
+    assert paged["summary"]["students"] == 5 and paged["summary"]["sessions"] == 5
+
+    quiet = client.get(
+        "/api/reports/by-student", params={"from": "2026-01-01", "to": "2026-01-02"}, headers=headers
+    ).json()
+    assert quiet["summary"]["sessions"] == 0 and quiet["summary"]["present_students"] == 0
+    assert quiet["summary"]["avg_seconds"] is None and quiet["summary"]["avg_duration_label"] is None
+    assert all(row["sessions"] == 0 for row in quiet["items"])
+
+    # ---------- By department ----------
+    departments = client.get("/api/reports/by-department", params=params, headers=headers).json()
+    assert departments["group_by"] == "department"
+    assert [item["label"] for item in departments["items"]] == [
+        "Computer Science",
+        "Electronics",
+        "Not specified",
+    ]
+    cs, ec, unassigned = departments["items"]
+    assert cs == {
+        "label": "Computer Science",
+        "students": 2,
+        "active_students": 2,
+        "present_students": 2,
+        "sessions": 4,
+        "completed_sessions": 3,
+        "open_sessions": 1,
+        "total_seconds": 12600,
+        "total_duration_label": "3h 30m",
+        "avg_seconds": 4200,
+        "avg_duration_label": "1h 10m",
+    }
+    assert ec == {
+        "label": "Electronics",
+        "students": 2,
+        "active_students": 1,
+        "present_students": 1,
+        "sessions": 1,
+        "completed_sessions": 1,
+        "open_sessions": 0,
+        "total_seconds": 3600,
+        "total_duration_label": "1h",
+        "avg_seconds": 3600,
+        "avg_duration_label": "1h",
+    }
+    assert unassigned == {
+        "label": "Not specified",
+        "students": 1,
+        "active_students": 1,
+        "present_students": 0,
+        "sessions": 0,
+        "completed_sessions": 0,
+        "open_sessions": 0,
+        "total_seconds": 0,
+        "total_duration_label": "0m",
+        "avg_seconds": None,
+        "avg_duration_label": None,
+    }
+    assert departments["summary"] == {
+        "students": 5,
+        "present_students": 3,
+        "sessions": 5,
+        "completed_sessions": 4,
+        "open_sessions": 1,
+        "total_seconds": 16200,
+        "total_duration_label": "4h 30m",
+        "avg_seconds": 4050,
+        "avg_duration_label": "1h 8m",
+        "groups": 3,
+        "active_students": 4,
+    }
+
+    # ---------- By year ----------
+    years = client.get("/api/reports/by-year", params=params, headers=headers).json()
+    assert years["group_by"] == "year"
+    assert [item["label"] for item in years["items"]] == [
+        "3rd Year, Section A",
+        "2nd Year, Section B",
+        "Not specified",
+    ]
+    third, second, no_year = years["items"]
+    assert third == {
+        "label": "3rd Year, Section A",
+        "students": 3,
+        "active_students": 2,
+        "present_students": 2,
+        "sessions": 4,
+        "completed_sessions": 3,
+        "open_sessions": 1,
+        "total_seconds": 9000,
+        "total_duration_label": "2h 30m",
+        "avg_seconds": 3000,
+        "avg_duration_label": "50m",
+    }
+    assert second == {
+        "label": "2nd Year, Section B",
+        "students": 1,
+        "active_students": 1,
+        "present_students": 1,
+        "sessions": 1,
+        "completed_sessions": 1,
+        "open_sessions": 0,
+        "total_seconds": 7200,
+        "total_duration_label": "2h",
+        "avg_seconds": 7200,
+        "avg_duration_label": "2h",
+    }
+    assert no_year["students"] == 1 and no_year["present_students"] == 0
+    assert no_year["avg_duration_label"] is None
+    assert years["summary"]["groups"] == 3 and years["summary"]["active_students"] == 4
+
+    # ---------- CSV exports ----------
+    student_csv = client.get("/api/reports/by-student.csv", params=params, headers=headers)
+    assert student_csv.status_code == 200
+    assert student_csv.headers["content-type"].startswith("text/csv")
+    assert (
+        'filename="attendance_by_student_2026-12-14_to_2026-12-20.csv"'
+        in student_csv.headers["content-disposition"]
+    )
+    rows = list(csv.reader(io.StringIO(student_csv.text.lstrip("\ufeff"))))
+    assert rows[0][0] == "Student ID" and rows[0][-1] == "Last seen"
+    assert rows[1][:4] == ["CS-001", "Alice Rao", "Computer Science", "3rd Year, Section A"]
+    assert rows[1][5:10] == ["3", "3", "Yes", "90", "45"]
+    assert rows[1][10] == "2026-12-17 9:30 AM"
+    assert rows[4][0] == "GEN-001" and rows[4][8] == "0" and rows[4][9] == "" and rows[4][10] == ""
+
+    dept_csv_response = client.get("/api/reports/by-department.csv", params=params, headers=headers)
+    assert 'filename="attendance_by_department_2026-12-14_to_2026-12-20.csv"' in dept_csv_response.headers["content-disposition"]
+    dept_rows = list(csv.reader(io.StringIO(dept_csv_response.text.lstrip("\ufeff"))))
+    assert dept_rows[0][:5] == ["Department", "Students", "Active students", "Students present", "Sessions"]
+    assert dept_rows[1][:5] == ["Computer Science", "2", "2", "2", "4"]
+    assert dept_rows[1][5:] == ["210", "70"]
+
+    year_csv = list(
+        csv.reader(
+            io.StringIO(
+                client.get("/api/reports/by-year.csv", params=params, headers=headers).text.lstrip("\ufeff")
+            )
+        )
+    )
+    assert year_csv[0][0] == "Year" and year_csv[1][0] == "3rd Year, Section A"
+
+    # ---------- Validation and auth ----------
+    bad = client.get(
+        "/api/reports/by-student", params={"from": "2026-12-20", "to": "2026-12-14"}, headers=headers
+    )
+    assert bad.status_code == 422 and bad.json()["detail"]["code"] == "validation_error"
+    too_long = client.get(
+        "/api/reports/by-year", params={"from": "2025-01-01", "to": "2026-12-31"}, headers=headers
+    )
+    assert too_long.status_code == 422
+    for path in (
+        "/api/reports/by-student",
+        "/api/reports/by-department",
+        "/api/reports/by-year",
+        "/api/reports/by-student.csv",
+        "/api/reports/by-department.csv",
+        "/api/reports/by-year.csv",
+    ):
+        assert client.get(path).status_code == 401
+
+
 def test_toggle_attendance_calculates_duration(make_client):
     client = make_client(duplicate_window_seconds=0)
     headers = login(client)

@@ -9,6 +9,7 @@ import { AttendancePage } from "./pages/AttendancePage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { LoginPage } from "./pages/LoginPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
+import { ReportsPage } from "./pages/ReportsPage";
 import { StudentEditorPage } from "./pages/StudentEditorPage";
 import { StudentsPage } from "./pages/StudentsPage";
 
@@ -31,6 +32,7 @@ export default function App() {
               <Route path="/students/new" element={<StudentEditorPage />} />
               <Route path="/students/:studentPk/edit" element={<StudentEditorPage />} />
               <Route path="/attendance" element={<AttendancePage />} />
+              <Route path="/reports" element={<ReportsPage />} />
               <Route path="/account" element={<AccountPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>

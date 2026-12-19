@@ -159,8 +159,25 @@ npm run dev:scanner    # public scanner: http://localhost:5174/user/ (proxies /a
 
 Pages: **Dashboard** (today's totals, 7-day chart, recent scans, on-campus list; refreshes every 15s),
 **Students** (search, status filter, pagination, register/edit/remove, replace face), **Attendance**
-(date range, status, student search, URL-synced filters, CSV export) and **Account** (change password).
-The top bar also has a **Scanner** link that opens the standalone public scanner at `/user` in a new tab.
+(date range, status, student search, URL-synced filters, CSV export), **Reports** (attendance totals
+grouped by student, department or year for any date range, with CSV export) and **Account** (change
+password). The top bar also has a **Scanner** link that opens the standalone public scanner at `/user`
+in a new tab.
+
+**Reports** has three tabs, all sharing a date-range filter (default: the last 7 days in the campus
+timezone, up to 366 days) and URL-synced state:
+
+- **By student** — every registered student with sessions, days present, time on campus (completed
+  visits), average visit and last seen; sorted by visits, searchable by name, student ID or email, and
+  paginated. Students with no visits in the range still appear with zeros, and inactive students are
+  tagged.
+- **By department** — the same totals rolled up by the student's department: groups, registered and
+  active students, students present, sessions, time on campus and average visit. Blank departments are
+  grouped under "Not specified".
+- **By year** — the same rollup grouped by the student's year or class ("3rd Year, Section A", ...).
+
+Each tab shows a totals strip (for example students present of registered, sessions completed or on
+campus, total time on campus, average visit) and exports the current grouping and filters as CSV.
 
 ### 3. Browser scanner at `/user`
 
@@ -360,6 +377,10 @@ Admin routes need `Authorization: Bearer <token>` from `POST /api/auth/login`.
 | `GET`    | `/api/reports/overview`         | admin | Today's totals, 7-day series, recent scans, on-campus students          |
 | `GET`    | `/api/reports/attendance`       | admin | `from`, `to`, `student_id`, `search`, `status=all|open|closed`, `page`, `limit` |
 | `GET`    | `/api/reports/attendance.csv`   | admin | Same filters, CSV download (UTF-8 BOM, formula-injection guarded cells) |
+| `GET`    | `/api/reports/by-student`       | admin | Per-student totals for `from`, `to` (`search`, `page`, `limit`): visits, days present, time on campus, average visit, last seen, plus report summary |
+| `GET`    | `/api/reports/by-department`    | admin | Per-department rollup for `from`, `to`: registered/active/present students, sessions, time on campus, average visit |
+| `GET`    | `/api/reports/by-year`          | admin | Per-year or class rollup with the same figures as by-department |
+| `GET`    | `/api/reports/by-student.csv`, `/api/reports/by-department.csv`, `/api/reports/by-year.csv` | admin | CSV downloads of the three breakdown reports (same date range and search filters) |
 
 \* Open by default; when `KIOSK_KEY` is set, callers must send the matching `X-Kiosk-Key` header.
 
@@ -439,7 +460,7 @@ admin/
     index.html        /user document (title: Rollcall Scanner)
     src/              main.tsx, ScannerPage, ScannerResultCard, ScannerSettingsDialog, BrandMark,
                       scan.ts (public scan + health client), scanner.css
-  src/pages/      Login, Dashboard, Students, StudentEditor, Attendance, Account, NotFound
+  src/pages/      Login, Dashboard, Students, StudentEditor, Attendance, Reports, Account, NotFound
   src/components/ AppShell, FaceCapture, ConfirmDialog, Feedback, Brand, RequireAuth
   src/lib/        typed API client and shared contracts
   src/styles/     design tokens, base styles, admin entry stylesheet

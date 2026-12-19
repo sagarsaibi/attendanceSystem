@@ -2,11 +2,16 @@ import type {
   Admin,
   AttendanceQuery,
   AttendanceReport,
+  GroupAttendanceReport,
+  GroupReportBy,
   LoginResponse,
   Overview,
+  ReportRangeQuery,
   Student,
+  StudentAttendanceReport,
   StudentInput,
   StudentList,
+  StudentReportQuery,
   StudentUpdateInput,
 } from "./types";
 
@@ -173,11 +178,15 @@ export function fetchAttendance(params: AttendanceQuery): Promise<AttendanceRepo
   return request<AttendanceReport>(`/reports/attendance${queryString({ ...params })}`);
 }
 
-export async function downloadAttendanceCsv(params: AttendanceQuery): Promise<{ blob: Blob; filename: string }> {
+async function downloadCsv(
+  path: string,
+  params: Record<string, string | number | undefined | null>,
+  fallbackFilename: string
+): Promise<{ blob: Blob; filename: string }> {
   const token = getToken();
   let response: Response;
   try {
-    response = await fetch(`${API_BASE}/reports/attendance.csv${queryString({ ...params })}`, {
+    response = await fetch(`${API_BASE}${path}${queryString(params)}`, {
       headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     });
   } catch {
@@ -198,5 +207,37 @@ export async function downloadAttendanceCsv(params: AttendanceQuery): Promise<{ 
   }
   const disposition = response.headers.get("content-disposition") ?? "";
   const match = /filename="?([^"]+)"?/.exec(disposition);
-  return { blob: await response.blob(), filename: match?.[1] ?? "attendance.csv" };
+  return { blob: await response.blob(), filename: match?.[1] ?? fallbackFilename };
+}
+
+export function downloadAttendanceCsv(params: AttendanceQuery): Promise<{ blob: Blob; filename: string }> {
+  return downloadCsv("/reports/attendance.csv", { ...params }, "attendance.csv");
+}
+
+export type ReportKind = "student" | "department" | "year";
+
+export function fetchStudentReport(params: StudentReportQuery): Promise<StudentAttendanceReport> {
+  return request<StudentAttendanceReport>(`/reports/by-student${queryString({ ...params })}`);
+}
+
+export function fetchGroupReport(
+  groupBy: GroupReportBy,
+  params: ReportRangeQuery
+): Promise<GroupAttendanceReport> {
+  return request<GroupAttendanceReport>(`/reports/by-${groupBy}${queryString({ ...params })}`);
+}
+
+export function downloadReportCsv(
+  kind: ReportKind,
+  params: StudentReportQuery
+): Promise<{ blob: Blob; filename: string }> {
+  return downloadCsv(
+    `/reports/by-${kind}.csv`,
+    {
+      from: params.from,
+      to: params.to,
+      search: kind === "student" ? params.search : undefined,
+    },
+    `attendance_by_${kind}.csv`
+  );
 }

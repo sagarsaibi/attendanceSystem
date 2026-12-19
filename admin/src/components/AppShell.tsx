@@ -38,6 +38,9 @@ export function AppShell() {
             <NavLink to="/attendance" className={navClass}>
               Attendance
             </NavLink>
+            <NavLink to="/reports" className={navClass}>
+              Reports
+            </NavLink>
             {/* The public scanner is a separate app at /user; open it in its own tab with no way back in. */}
             <a
               href="/user"

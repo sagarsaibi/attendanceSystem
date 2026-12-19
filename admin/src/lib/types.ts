@@ -136,6 +136,91 @@ export interface AttendanceQuery {
   limit?: number;
 }
 
+export interface AttendanceReportRow {
+  student: StudentCard;
+  status: StudentStatus;
+  sessions: number;
+  days_present: number;
+  completed_sessions: number;
+  open_sessions: number;
+  on_campus: boolean;
+  total_seconds: number;
+  total_duration_label: string;
+  avg_seconds: number | null;
+  avg_duration_label: string | null;
+  last_seen_at: string | null;
+  last_seen_date: string | null;
+  last_seen_date_label: string | null;
+  last_seen_time: string | null;
+}
+
+export interface AttendanceReportSummary {
+  students: number;
+  present_students: number;
+  sessions: number;
+  completed_sessions: number;
+  open_sessions: number;
+  total_seconds: number;
+  total_duration_label: string;
+  avg_seconds: number | null;
+  avg_duration_label: string | null;
+}
+
+export interface StudentAttendanceReport {
+  items: AttendanceReportRow[];
+  total: number;
+  page: number;
+  limit: number;
+  pages: number;
+  summary: AttendanceReportSummary;
+  range: { from: string; to: string };
+  timezone: string;
+  timezone_abbrev: string;
+}
+
+export type GroupReportBy = "department" | "year";
+
+export interface GroupAttendanceRow {
+  label: string;
+  students: number;
+  active_students: number;
+  present_students: number;
+  sessions: number;
+  completed_sessions: number;
+  open_sessions: number;
+  total_seconds: number;
+  total_duration_label: string;
+  avg_seconds: number | null;
+  avg_duration_label: string | null;
+}
+
+export interface GroupAttendanceSummary extends AttendanceReportSummary {
+  groups: number;
+  active_students: number;
+}
+
+export interface GroupAttendanceReport {
+  group_by: GroupReportBy;
+  items: GroupAttendanceRow[];
+  summary: GroupAttendanceSummary;
+  range: { from: string; to: string };
+  timezone: string;
+  timezone_abbrev: string;
+}
+
+export interface StudentReportQuery {
+  from?: string;
+  to?: string;
+  search?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface ReportRangeQuery {
+  from?: string;
+  to?: string;
+}
+
 export interface StudentInput {
   student_id: string;
   full_name: string;
